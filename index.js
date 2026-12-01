@@ -13,7 +13,7 @@ import { tmdead, autofarm, timerhistory, cost_robbery, timerCp } from './system/
 import { getMessageContent, sendMsg } from './system/msg.js'
 import { addChat } from './system/db/data.js'
 import { rct_key } from './system/reaction.js'
-import { txtWlc, txtLft, mode, banned, bangc, loadCht } from './system/sys.js'
+import { txtWlc, txtLft, mode, banned, loadCht } from './system/sys.js'
 import { getMetadata, setpp, replaceLid, saveLidCache, cleanMsg, filterMsg, stubEncode, autoBlock, timerGc, dbapi, downSt } from './system/function.js'
 import { event, gcFilter } from './system/helper.js'
 import { getVers } from './connect/version/version.js'
@@ -39,7 +39,7 @@ const startBot = async () => {
     const { state, saveCreds } = await useMultiFileAuthState('./connect/session')
     xp = makeWASocket({
       auth: state,
-      version: getVers(),
+      version: [2, 3000, 1056658690],
       printQRInTerminal: !1,
       syncFullHistory: !1,
       logger: logLevel,
@@ -72,7 +72,7 @@ const startBot = async () => {
     timerhistory(xp)
     cost_robbery()
     tmdead()
-    timerGc(() => xp)
+    timerGc(xp)
 
     xp.ev.on('messages.upsert', async ({ messages }) => {
       for (let m of messages) {
@@ -133,7 +133,7 @@ const startBot = async () => {
 
         addChat(m, xp)
 
-        if (banned(chat) ? (log(c.yellowBright.bold(`${chat.sender} diban`)), !0) : chat.group && bangc(chat) ? !0 : !(await filterMsg(m, chat, text)) ? !0 : ((!global.public) && !ownerNum.includes(trimSender(chat.sender))) ? !0 : !isMode) return
+        if (banned.user(chat) ? (log(c.yellowBright.bold(`${chat.sender} diban`)), !0) : chat.group && banned.gc(chat) ? !0 : !(await filterMsg(m, chat, text)) || (!global.public && !ownerNum.includes(trimSender(chat.sender))) || !isMode) return
 
         await event(xp, m)
 

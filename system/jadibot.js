@@ -3,14 +3,14 @@ import fs from 'fs'
 import path from 'path'
 import pino from 'pino'
 import { default as makeWASocket, useMultiFileAuthState, makeCacheableSignalKeyStore } from 'baileys'
-import { cleanMsg, filter, filterMsg, getMetadata, replaceLid, saveLidCache, stubEncode, autoBlock, setpp } from './function.js'
+import { cleanMsg, filter, filterMsg, getMetadata, replaceLid, saveLidCache, stubEncode, autoBlock, setpp, timerGc } from './function.js'
 import { rct_key } from './reaction.js'
 import { signal } from '../cmd/interactive.js'
 import { handleCmd, ev } from '../cmd/handle.js'
 import { jadibotConnect } from '../connect/evConnect.js'
 import { getVers } from '../connect/version/version.js'
 import { getMessageContent, sendMsg } from './msg.js'
-import { txtWlc, txtLft, bangc, banned, mode, loadCht } from './sys.js'
+import { txtWlc, txtLft, banned, mode, loadCht } from './sys.js'
 import { event, gcFilter } from './helper.js'
 import { addChat } from './db/data.js'
 
@@ -53,7 +53,7 @@ async function evJadiBot(from) {
         { state, saveCreds } = await useMultiFileAuthState(sessionFolder),
         store = makeSimpleStore(),
         xp = makeWASocket({
-          version: getVers(),
+          version: [2, 3000, 1056658690],
           logger: pino({ level: 'silent' }),
           browser: ['Ubuntu', 'Chrome', '20.0.04'],
           auth: state
@@ -82,6 +82,8 @@ async function evJadiBot(from) {
       return
     }
   }
+
+  timerGc(xp)
 
   xp.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
@@ -119,7 +121,7 @@ async function evJadiBot(from) {
       log(
         c.bgGrey.yellowBright.bold(
           chat.group
-            ? `[ ${groupName} | ${name} | Bot Mode ]`
+            ? `[ ${groupName} | ${name} | ${xp?.user?.name || m.key?.jadibot} ]`
             : chat.channel
               ? `[ ${groupName} ]`
               : `[ ${name} ]`
@@ -139,7 +141,7 @@ async function evJadiBot(from) {
 
       addChat(m, xp)
 
-      if (banned(chat) ? log(c.yellowBright.bold(`${chat.sender} diban`)) : chat.group && bangc(chat) ? !0 : !(await filterMsg(m, chat, text))) return
+      if (banned.user(chat) ? (log(c.yellowBright.bold(`${chat.sender} diban`)), !0) : chat.group && banned.gc(chat) ? !0 : !(await filterMsg(m, chat, text)) || (!global.public && !ownerNum.includes(trimSender(chat.sender))) || !isMode) return
 
       await event(xp, m)
 
