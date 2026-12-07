@@ -120,47 +120,55 @@ function evConnect(xp, restart) {
 function jadibotConnect(xp, restart, sessiFol, from) {
   let reconnectCount = 0,
       reconnectTimer = null,
+      reconnecting = !1,
+      closed = !1,
       sessi = from
 
   const reconnect = () => {
+    if (reconnecting || closed) return
+    reconnecting = !0
+
     reconnectCount++
+
+    const run = async () => {
+      reconnectTimer = null
+
+      try {
+        await restart()
+      } catch (e) {
+        reconnecting = !1
+        err(c.redBright.bold(`Gagal reconnect ${sessi}:`), e)
+      }
+    }
 
     if (reconnectCount >= 3) {
       reconnectCount = 0
-      if (reconnectTimer) return
 
       log(c.yellowBright.bold(`Reconnect ${sessi} dijeda 2 menit`))
 
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null
-        restart()
-      }, 2 * 60 * 1e3)
-
+      reconnectTimer = setTimeout(run, 12e4)
       return
     }
 
-    restart()
+    run()
   }
 
   xp.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
+    if (closed) return
+
     if (connection === 'close') {
       const r = lastDisconnect?.error?.output?.statusCode
 
       log(c.redBright.bold(`${sessi} koneksi tertutup, status:`, r))
 
-      switch (r) {
-        case DisconnectReason.restartRequired:
-          return restart()
-
-        default:
-          return reconnect()
-      }
+      return reconnect()
     }
 
     if (connection === 'connecting')
       log(c.yellowBright.bold(`menyambungkan ${sessi}...`))
 
     if (connection === 'open') {
+      reconnecting = !1
       reconnectCount = 0
 
       if (reconnectTimer) {
@@ -169,6 +177,7 @@ function jadibotConnect(xp, restart, sessiFol, from) {
       }
 
       log(c.greenBright.bold(`${sessi} berhasil terhubung`))
+
       await channelFollow(xp, idCh)
       await timerTebakDadu(xp)
       connectWs(xp)

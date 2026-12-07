@@ -1,17 +1,21 @@
 {
   "ownerSetting": {
     "ownerNumber": [
-      "6285194993977"
+      "6285194993977",
+      "6285199635033"
     ],
     "ownerName": "yumi",
     "public": true,
     "loadChat": false,
-    "authBlock": true,
+    "authBlock": false,
     "autoStiker": true,
-    "linkPriview": "https://github.com/Dabilines"
+    "linkPriview": "https://github.com/Dabilines",
+    "moderator": {
+      "6285137432476": "6285199635033"
+    }
   },
   "botSetting": {
-    "botName": "Dabi",
+    "nameBot": "Dabi",
     "botFullName": "Dabi Chan Ai",
     "menuSetting": {
       "prefix": [

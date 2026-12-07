@@ -368,11 +368,10 @@ export default function download(ev) {
 
         if (!res) {
           try {
-            const api1 = await fetch(`${global.api.api.play.api_0.web}${encodeURIComponent(query)}`).then(r => r.json())
+            const api1 = await fetch(`https://api.nexray.eu.cc/downloader/ytmp3?url=${encodeURIComponent(query)}`).then(r => r.json())
 
             if (api1?.status && api1?.result?.mp3) {
-              image = api1?.result?.thumbnail
-              res = api1?.result?.mp3
+              res = api1?.result?.url
               data = api1?.result
             }
           } catch {
@@ -395,7 +394,7 @@ export default function download(ev) {
 
         if (!res) {
           addErr(cmd)
-          return xp.sendMessage(chat.id, { text: 'video tidak ditemukan' }, { quoted: m })
+          return xp.sendMessage(chat.id, { text: 'musik tidak ditemukan' }, { quoted: m })
         }
 
         const links = res?.match(/https?:\/\/[^\s]+/gi),
@@ -408,9 +407,9 @@ export default function download(ev) {
 
         let txt = `Info Pencarian\n\n`
             txt += `${head} ${opb} M U S I C ${clb}\n`
-            txt += `${body} ${btn} *Title:* ${data?.title || data?.filename || 'Tidak diketahui'}\n`
+            txt += `${body} ${btn} *Title:* ${data?.title || data?.filename || data?.result?.title || 'Tidak diketahui'}\n`
             txt += `${body} ${btn} *Author:* ${data?.author || 'Tidak diketahui'}\n`
-            txt += `${body} ${btn} *Durasi:* ${data?.duration_timestamp || 'Tidak diketahui'}\n`
+            txt += `${body} ${btn} *Durasi:* ${data?.duration_timestamp || data?.result?.duration ||'Tidak diketahui'}\n`
             txt += `${body} ${btn} *Views:* ${data?.views || 'Tidak diketahui'}\n`
             txt += `${foot}${line}`
 

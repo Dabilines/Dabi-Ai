@@ -6,8 +6,11 @@ import { kickSider, afk, filter } from './function.js'
 import { tebakkata, sambungkata, tebakGambar, tebakdadu, tebakml, cekCp, putus } from './gamefunc.js'
 import { randomTxt } from './msg.js'
 import { writeExifImg, writeExifVid } from './exif.js'
+import { jidNormalizedUser } from 'baileys'
+import { AsyncLocalStorage } from 'async_hooks'
 
-const msgCache = new Map()
+const msgCache = new Map(),
+      botContext = new AsyncLocalStorage()
 
 const number = input => {
   const digits = String(input).replace(/\D/g, '')
@@ -25,12 +28,38 @@ function trimSender(sender) {
   }
 }
 
+function toJid(sender, xp = null) {
+  try {
+    if (!sender) return null
+
+    sender = String(sender).trim()
+
+    const jid = sender.endsWith('@lid') ? xp?.signalRepository?.lidMapping?.getPNForLID(sender) : sender.includes('@') ? sender : `${sender.replace(/\D/g, '')}@s.whatsapp.net`
+
+    if (!jid) return null
+
+    return jidNormalizedUser(jid)
+  } catch (e) {
+    saveErr(e, 'toJid')
+    return null
+  }
+}
+
 const own = (m) => {
   const chat = global.chat(m),
         sender = trimSender(chat.sender),
         number = Array.isArray(ownerNumber) ? ownerNumber.map(n => n.replace(/\D/g, '')) : [ownerNumber?.replace(/\D/g, '')]
 
   return number.includes(sender)
+}
+
+const mod = m => {
+  const chat = global.chat(m),
+        sender = trimSender(chat.sender),
+        bot = String(m.key?.jadibot || '').replace(/\D/g, ''),
+        number = global.modd?.[bot]?.replace(/\D/g, '')
+
+  return !!number && number === sender
 }
 
 const prem = (m) => {
@@ -61,6 +90,30 @@ const makeInMemoryStore = () => {
   return { msg, bind, loadMsg }
 }
 
+function botName() {
+  try {
+    const { xp, m } = botContext.getStore() || {}
+
+    if (!m?.key?.jadibot) return global.nameBot
+    return xp?.user?.name || 'Tidak Diketahui'
+  } catch (e) {
+    saveErr(e, 'botName')
+  }
+}
+
+function botFullName() {
+  try {
+    const { xp, m } = botContext.getStore() || {}
+
+    if (!m?.key?.jadibot) return global.nameBot
+    return `${xp?.user?.name} Ai` || 'Tidak Diketahui'
+  } catch (e) {
+    saveErr(e, 'botFullName')
+  }
+}
+
+const botCtt = (xp, m, fn) => botContext.run({ xp, m }, fn)
+
 async function channelFollow(xp, id) {
   if (!xp?.newsletterFollow || !id || !String(id).includes('@newsletter'))
     return {
@@ -87,7 +140,7 @@ async function autoSt(xp, m) {
     const img = m.message?.imageMessage,
           vid = m.message?.videoMessage,
           msg = img || vid,
-          chat = global.chat(m)
+          chat = global.chat(m, xp)
 
     if (!msg || msg.caption) return !1
 
@@ -95,7 +148,7 @@ async function autoSt(xp, m) {
 
     if (!media) return xp.sendMessage(chat.id, { text: 'gagal mengunduh media, ulangi' }, { quoted: m })
 
-    const pack = { packname: global.footer, author: chat.pushName },
+    const pack = { packname: global.footer, author: chat?.pushName || global.ownerName },
           Spath = img ? await writeExifImg(media, pack) : await writeExifVid(media, pack)
 
     if (!Spath) return xp.sendMessage(chat.id, { text: 'gagal membuat stiker' }, { quoted: m })
@@ -151,9 +204,14 @@ async function gcFilter(xp, m, text) {
 }
 
 export {
+  toJid,
   number,
   own,
+  botName,
+  botFullName,
+  botCtt,
   event,
+  mod,
   prem,
   gcFilter,
   makeInMemoryStore,

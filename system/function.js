@@ -14,9 +14,12 @@ const memoryCache = {},
       groupCache = new Map(),
       spamData = {},
       filename = fileURLToPath(import.meta.url),
-      dirname = path.dirname(filename)
+      dirname = path.dirname(filename),
+      timerGcClients = new Map()
 
-let antispam = new Map()
+let timerGcInterval = null,
+    timerGcRunning = !1,
+    antispam = new Map()
 
 async function getMetadata(id, xp, retry = 2) {
   if (groupCache.has(id)) return groupCache.get(id)
@@ -1030,57 +1033,60 @@ async function filter(xp, m, text) {
   return filter
 }
 
-function timerGc(getXp) {
+function timerGc(xp) {
+  if (!xp) return
+
+  const idBot = xp.user?.id?.split(':')[0]?.split('@')[0]
+  if (!idBot) return
+
+  timerGcClients.set(idBot, xp)
+
+  if (timerGcInterval) return
+
   const run = async () => {
+    if (timerGcRunning) return
+    timerGcRunning = !0
+
     try {
       const time = global.time.timeIndo("Asia/Jakarta", "HH.mm"),
-            dbGc = gc()?.key || {},
-            gcList = Object.values(dbGc),
-            xp = getXp()
-
-      if (!xp) return
+            gcList = Object.values(gc()?.key || {})
 
       for (const gcData of gcList) {
         if (!gcData?.id) continue
 
-        if (gcData?.close?.set === time && gcData.open?.opn === !0) {
-          try {
-            await xp.groupSettingUpdate(gcData.id, 'announcement')
+        const task = gcData.close?.set === time && gcData.close?.cls !== !0 ? 'close' : gcData.open?.set === time && gcData.close?.cls === !0 ? 'open' : null
 
-            gcData.open.opn = !1
-            gcData.close.cls = !0
+        if (!task) continue
 
-            save.gc()
-          } catch (e) {
-            gcData.close = null
-            save.gc()
-            saveErr(e, 'closetimegc')
-          }
-        }
+        const bots = Array.isArray(gcData.bot) ? gcData.bot : [],
+              xp = bots.map(id => timerGcClients.get(id)).find(Boolean)
 
-        if (gcData?.open?.set === time && gcData.close?.cls === !0) {
-          try {
-            await xp.groupSettingUpdate(gcData.id, 'not_announcement')
+        if (!xp) continue
 
-            gcData.close.cls = !1
-            gcData.open.opn = !0
+        try {
+          await xp.groupSettingUpdate(gcData.id, task === 'close' ? 'announcement' : 'not_announcement')
 
-            save.gc()
-          } catch (e) {
-            gcData.open = null
-            save.gc()
-            saveErr(e, 'opentimegc')
-          }
+          gcData.open ||= {}
+          gcData.close ||= {}
+
+          gcData.close.cls = task === 'close'
+          gcData.open.opn = task === 'open'
+
+          save.gc()
+        } catch (e) {
+          saveErr(e, `${task}timegc`)
         }
       }
     } catch (e) {
       err('error pada timerGc', e)
       saveErr(e, 'timerGc')
+    } finally {
+      timerGcRunning = !1
     }
   }
 
   run()
-  setInterval(run, 4e4)
+  timerGcInterval = setInterval(run, 4e4)
 }
 
 async function cekSpam(xp, m) {

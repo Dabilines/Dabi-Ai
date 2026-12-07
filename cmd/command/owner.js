@@ -18,6 +18,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'menambahkan buff ke pengguna',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -62,6 +63,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'menambahkan cost rampok',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -103,6 +105,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'menambahkan debuff ke pengguna',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -143,6 +146,55 @@ export default function owner(ev) {
   })
 
   ev.on({
+    name: 'add moderator',
+    cmd: ['addmod', 'addmoderator'],
+    tags: 'Owner Menu',
+    desc: 'menambahkan moderator',
+    owner: !0,
+    premium: !1,
+    prefix: !0,
+    money: 1,
+    exp: 0.1,
+
+    run: async (xp, m, {
+      args,
+      chat,
+      cmd,
+      prefix
+    }) => {
+      try {
+        const raw = args?.join(' ') || '',
+              [botRaw, modRaw] = raw.split('|').map(v => v.trim()),
+              quotedId = chat.quoted?.id?.[0],
+              botNum = botRaw ? botRaw.replace(/\D/g, '') : null,
+              modNum = modRaw ? modRaw.replace(/\D/g, '') : null,
+              botJid = botNum ? toJid(botNum, xp) : null,
+              modJid = quotedId ? toJid(quotedId, xp) : modNum ? toJid(modNum, xp) : null,
+              bot = botJid ? trimSender(botJid) : null,
+              mod = modJid ? trimSender(modJid) : null
+
+        if (!bot || !mod) return xp.sendMessage(chat.id, { text: `Masukkan nomor bot dan moderator\nContoh:\n${prefix}${cmd} nomor jadibot | nomor moderator\n${prefix}${cmd} nomor jadibot sambil reply/tag moderator` }, { quoted: m })
+
+        if (!Object.hasOwn(global.client || {}, bot)) return xp.sendMessage(chat.id, { text: 'Nomor belum terdaftar jadi bot' }, { quoted: m })
+
+        const cfg = JSON.parse(fs.readFileSync(config, 'utf-8')),
+              moderator = cfg.ownerSetting.moderator ||= {}
+
+        if (moderator[bot]) return xp.sendMessage(chat.id, { text: 'Nomor bot sudah memiliki moderator' }, { quoted: m })
+
+        moderator[bot] = mod
+
+        fs.writeFileSync(config, JSON.stringify(cfg, null, 2), 'utf-8')
+
+        await xp.sendMessage(chat.id, { text: `Moderator berhasil ditambahkan\nBot: @${bot}\nModerator: @${mod}`,mentions: [botJid.includes('@s.whatsapp.net') ? botJid : `${botJid}@s.whatsapp.net`, modJid.includes('@s.whatsapp.net') ? modJid : `${modJid}@s.whatsapp.net`] }, { quoted: m })
+      } catch (e) {
+        err(`error pada ${cmd}`, e)
+        call(xp, e, m, cmd)
+      }
+    }
+  })
+
+  ev.on({
     name: 'add owner',
     cmd: ['addowner'],
     tags: 'Owner Menu',
@@ -162,7 +214,7 @@ export default function owner(ev) {
         const q = chat.quoted.id?.[0],
               raw = args?.length ? args.join(' ') : null,
               num = raw ? global.number(raw) : null,
-              trgRaw = q || num
+              trgRaw = toJid(xp, q || num)
 
         if (!trimSender(trgRaw)) return xp.sendMessage(chat.id, { text: 'reply/tag/masukan nomor nya' }, { quoted: m })
 
@@ -187,6 +239,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'menambahkan uang ke target',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -270,6 +323,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'add exp pengguna',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -497,6 +551,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'banned pengguna',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -535,6 +590,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'memblokir grup',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -567,6 +623,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'membersihkan hystory chat whatsapp',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -677,7 +734,7 @@ export default function owner(ev) {
         const q = chat.quoted.id?.[0],
               raw = args?.length ? args.join(' ') : null,
               num = raw ? global.number(raw) : null,
-              trgRaw = q || num
+              trgRaw = toJid(xp, q || num)
 
         if (!trgRaw) return xp.sendMessage(chat.id, { text: 'reply/tag/masukan nomor nya' }, { quoted: m })
 
@@ -703,6 +760,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'menghapus uang pengguna',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -947,6 +1005,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'melihat list jadibot',
     owner: !0,
+    mod: !0,
     premium: !0,
     prefix: !0,
     money: 1,
@@ -1065,6 +1124,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'menghapus status ban pada pengguna',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -1102,6 +1162,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: 'membuka ban grup',
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,
@@ -1220,6 +1281,7 @@ export default function owner(ev) {
     tags: 'Owner Menu',
     desc: `mengganti pp ${botName}`,
     owner: !0,
+    mod: !0,
     premium: !1,
     prefix: !0,
     money: 1,

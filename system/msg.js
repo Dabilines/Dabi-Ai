@@ -129,20 +129,33 @@ async function sendMsg({ xp }) {
             }
           }
 
-    if (type === "image" || type === "img") {
-      let imageData = image
+    let imageData = image
 
-      if (!Buffer.isBuffer(image) && typeof image === "string" && /^https?:\/\//.test(image)) {
+    if (m?.key?.jadibot && !msg.image) {
+      try {
+        imageData = await xp.profilePictureUrl(m.key.jadibot + '@s.whatsapp.net', 'image')
+      } catch {
+        imageData = image
+      }
+    }
+
+    if (type === "image" || type === "img" || type === "priview" || type === "preview") {
+      if (typeof imageData === "string" && /^https?:\/\//.test(imageData)) {
         try {
-          const res = await fetch(image),
+          const res = await fetch(imageData),
                 arrayBuffer = await res.arrayBuffer()
 
+          if (!res.ok) throw new Error("Image download failed")
           imageData = Buffer.from(arrayBuffer)
         } catch {
           imageData = mediaFile
         }
       }
 
+      if (!Buffer.isBuffer(imageData)) imageData = mediaFile
+    }
+
+    if (type === "image" || type === "img") {
       const payload = {
         image: imageData,
         caption: text,
@@ -155,26 +168,10 @@ async function sendMsg({ xp }) {
     }
 
     if (type === "priview" || type === "preview") {
-      let thumbBuffer = image
-
-      if (!Buffer.isBuffer(image) && typeof image === "string" && /^https?:\/\//.test(image)) {
-        try {
-          const res = await fetch(image),
-                arrayBuffer = await res.arrayBuffer()
-
-
-          thumbBuffer = Buffer.from(arrayBuffer)
-        } catch {
-          thumbBuffer = mediaFile
-        }
-      }
-
-      if (!Buffer.isBuffer(thumbBuffer)) thumbBuffer = mediaFile
-
-      const img = await jimp.read(thumbBuffer),
+      const img = await jimp.read(imageData),
             { width, height } = img.bitmap,
             media = await prepareWAMessageMedia(
-              { image: thumbBuffer },
+              { image: imageData },
               {
                 upload: async (stream, options) =>
                   await xp.waUploadToServer(stream, options),
@@ -198,9 +195,7 @@ async function sendMsg({ xp }) {
                 inviteLinkGroupTypeV2: 0,
                 contextInfo: {
                   ...contextInfo,
-                  ...(mentions
-                    ? { mentionedJid: mentions }
-                    : {})
+                  ...(mentions ? { mentionedJid: mentions } : {})
                 }
               }
             }

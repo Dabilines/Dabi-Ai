@@ -12,8 +12,9 @@ const chat = (m, xp, botName = "pengguna") => {
   const id = m?.key?.remoteJidAlt || m?.key?.remoteJid || "",
         group = id.endsWith("@g.us"),
         channel = id.endsWith("@newsletter"),
-        sender = m?.key?.participantAlt || m?.participant?.replace(/:\d+(?=@)/, '') || m?.key?.stub?.pn || m?.key?.participant || id,
-        pushName = (sender === (xp?.user?.id?.split(':')[0] + '@s.whatsapp.net') && xp?.user?.name ? xp?.user?.name : (m?.verifiedBizName || m?.pushName || trimSender(sender)))?.trim() || (sender.endsWith("@s.whatsapp.net") ? trimSender(sender) : botName),
+        trgJid = m?.key?.participantAlt || m?.participant?.replace(/:\d+(?=@)/, '') || m?.key?.stub?.pn || m?.key?.participant || id,
+        sender = toJid(trgJid, xp),
+        pushName = String(sender === (xp?.user?.id?.split(':')[0] + '@s.whatsapp.net') && xp?.user?.name ? xp?.user?.name : (m?.verifiedBizName || m?.pushName || trimSender(sender)))?.trim() || (sender.endsWith("@s.whatsapp.net") ? trimSender(sender) : botName),
         msg = m.message?.extendedTextMessage?.text || m.message?.extendedTextMessage?.conversation || m.message?.conversation || m.message?.text,
         ctx = m?.message?.extendedTextMessage?.contextInfo,
         mj = ctx?.mentionedJid,
@@ -28,31 +29,16 @@ const chat = (m, xp, botName = "pengguna") => {
   return { id, group, channel, sender, pushName, msg, quoted }
 }
 
-export const banned = chat => {
-  const sender = chat.sender,
-        usr = Object.keys(db()?.key || {}),
-        users = usr.map(k => db().key[k]),
-        found = users.find(u => u?.jid === sender);
+export const banned = {
+  user: chat => {
+    const users = Object.values(db()?.key || {}),
+          user = users.find(u => u?.jid === chat?.sender || u?.jid?.replace(/\D/g, '').endsWith(chat?.sender?.replace(/\D/g, '')));
 
-  let userData = found;
+    return user?.ban === !0;
+  },
 
-  if (!userData) {
-    const clean = sender.replace(/\D/g, ''),
-          fallback = users.find(u => u?.jid?.replace(/\D/g, '').endsWith(clean));
-    if (fallback) userData = fallback;
-  }
-
-  return userData?.ban === !0;
-};
-
-export const bangc = chat => {
-  const user = chat.sender,
-        target = user.replace(/\D/g, ''),
-        owner = (global.ownerNumber || []).map(v => v.replace(/\D/g, '')),
-        ban = !owner.includes(target) && !!get.gc(chat.id)?.ban;
-
-  return ban ? (log(c.redBright.bold(`Grup ${chat.id} diban`)), !0) : !1;
-};
+  gc: chat => !((global.ownerNumber || []).map(v => v?.replace(/\D/g, '')).includes(chat?.sender?.replace(/\D/g, ''))) && !!get.gc(chat.id)?.ban ? (log(c.redBright.bold(`Grup ${chat.id} diban`)), !0) : !1
+}
 
 const grupify = async (xp, m) => {
   const cht = chat(m)

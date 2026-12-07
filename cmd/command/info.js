@@ -358,42 +358,43 @@ export default function info(ev) {
       try {
         const usr = get.db(chat.sender),
               data = Object.values(db().key),
-              Format = n => n.toLocaleString('id-ID')
+              Format = n => n.toLocaleString('id-ID'),
+              getId = v => v.jid || v.lid || ''
 
         if (!ocrs) return xp.sendMessage(chat.id, { text: `contoh:\n${prefix + cmd} money\n${prefix + cmd} exp\n${prefix + cmd} cmd\n${prefix + cmd} ai\n${prefix + cmd} rb` }, { quoted: m })
 
         const sort =
           ocrs === 'money'
           ? data.map(v => ({
-              jid: v.jid,
-              name: v.jid.split('@')[0],
+              jid: getId(v),
+              name: getId(v).split('@')[0],
               total: (v.moneyDb?.money || 0) + (v.moneyDb?.moneyInBank || 0)
             })).sort((a,b) => b.total - a.total)
 
           : ocrs === 'exp'
           ? data.map(v => ({
-              jid: v.jid,
-              name: v.jid.split('@')[0],
+              jid: getId(v),
+              name: getId(v).split('@')[0],
               total: v.exp || 0
             })).sort((a,b) => b.total - a.total)
 
           : ocrs === 'cmd'
           ? data.map(v => ({
-              jid: v.jid,
-              name: v.jid.split('@')[0],
+              jid: getId(v),
+              name: getId(v).split('@')[0],
               total: v.cmd || 0
             })).sort((a,b) => b.total - a.total)
 
           : ocrs === 'ai'
           ? data.map(v => ({
-              jid: v.jid,
-              name: v.jid.split('@')[0],
+              jid: getId(v),
+              name: getId(v).split('@')[0],
               total: v.ai?.chat || 0
             })).sort((a,b) => b.total - a.total)
 
           : data.map(v => ({
-              jid: v.jid,
-              name: v.jid.split('@')[0],
+              jid: getId(v),
+              name: getId(v).split('@')[0],
               total: v.game?.robbery?.cost || 0
             })).sort((a,b) => b.total - a.total)
 
@@ -471,9 +472,7 @@ export default function info(ev) {
               last = global.lastCmdUpdate
 
         const newest = (ev.cmd || []).slice().sort((a, b) => (b.set || 0) - (a.set || 0))[0],
-              newCmd = newest ? (Array.isArray(newest.cmd) ? newest.cmd[0] : newest.cmd) : 'tidak ada yang baru',
-              nameBot = m.key?.jadibot ? xp?.user?.name?.trim().split(/\s+/)[0] : global.botName,
-              botNameFull = m.key?.jadibot ? xp?.user?.name : global.botFullName
+              newCmd = newest ? (Array.isArray(newest.cmd) ? newest.cmd[0] : newest.cmd) : 'tidak ada yang baru'
 
         for (const c of cmds) {
           if (chat.id.endsWith('@g.us') && c.discmd?.includes(chat.id)) continue
@@ -503,14 +502,14 @@ export default function info(ev) {
                       h = Math.floor(s % 86400 / 3600),
                       m = Math.floor(s % 3600 / 60),
                       sec = Math.floor(s % 60)
-                return d > 0  ? `${d}d ${h}h ${m}m ${sec}s` : `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`
+                return d > 0 ? `${d}d ${h}h ${m}m ${sec}s` : `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`
               })(process.uptime())
 
         let txt =
           `${txtai}` +
-          `ketik ${prefix}help untuk melihat cara pakai ${nameBot}\n\n` +
-          `${head}${opb} *${nameBot}* ${clb}\n` +
-          `${body} ${btn} *Bot Name: ${botNameFull}*\n` +
+          `ketik ${prefix}help untuk melihat cara pakai ${global.botName}\n\n` +
+          `${head}${opb} *${global.botName}* ${clb}\n` +
+          `${body} ${btn} *Bot Name: ${global.botFullName}*\n` +
           `${body} ${btn} *Owner: ${ownerName}*\n` +
           `${body} ${btn} *Uptime: ${up}*\n` +
           `${body} ${btn} *All Cmd: ${allCmd}*\n` +

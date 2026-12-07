@@ -1,6 +1,10 @@
 {
   "name": "Dabi-Ai",
+<<<<<<< HEAD
   "version": "1.6.7.01",
+=======
+  "version": "1.6.8",
+>>>>>>> d821634 (Update Dabi)
   "description": "Scripts Bot WhatsApp",
   "desc-up": "Update tersedia cek\nhttps://whatsapp.com/channel/0029Van8WHGEAKW8OUDniG1m",
   "main": "index.js",

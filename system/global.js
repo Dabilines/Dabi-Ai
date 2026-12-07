@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import sys from './sys.js'
-import { number, makeInMemoryStore, trimSender } from './helper.js'
+import { number, makeInMemoryStore, trimSender, toJid, botFullName, botName } from './helper.js'
 import { call, func, groupCache, addErr, saveErr, downloadMedia, sub } from './function.js'
 import { bell } from '../cmd/interactive.js'
 import { db, gm, gc, save, get } from './db/data.js'
@@ -18,8 +18,10 @@ const config = './system/set/config.json',
       cfggame = () => JSON.parse(fs.readFileSync(gamedb, 'utf-8')),
       getCfg = {
         prefix: () => cfg().botSetting.menuSetting.prefix || '.',
-        botName: () => cfg().botSetting.botName,
-        botFullName: () => cfg().botSetting.botFullName,
+        botName: () => botName(),
+        botFullName: () => botFullName(),
+        nameBot: () => cfg().botSetting.nameBot,
+        fullNameBot: () => cfg().botSetting.fullNameBot,
         logic: () => cfg().botSetting.logic,
         head: () => cfg().botSetting.menuSetting.frame.head,
         body: () => cfg().botSetting.menuSetting.frame.body,
@@ -44,6 +46,7 @@ const config = './system/set/config.json',
         autoTxt: () => cfg().botSetting.autoRandomTxt,
         aivn: () => cfg().botSetting.aivn,
         footer: () => cfg().botSetting.menuSetting.footer,
+        modd: () => cfg().ownerSetting.moderator,
         termai: () => api().apikey.termai,
         sylva: () => api().apikey.sylva,
         cfggame: () => cfggame()
@@ -60,6 +63,7 @@ const config = './system/set/config.json',
         gc,
         save,
         sub,
+        toJid,
         get,
         groupCache,
         number,

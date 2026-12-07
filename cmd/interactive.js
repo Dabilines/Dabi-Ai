@@ -10,6 +10,44 @@ const fetchData = async (url, type = 'json', options = {}) => {
   return type === 'buffer' ? Buffer.from(await res.arrayBuffer()) : res.json()
 }
 
+async function getChat(m) {
+  try {
+    const stanzaId = m.message?.extendedTextMessage?.contextInfo?.stanzaId || m.msg?.extendedTextMessage?.contextInfo?.stanzaId,
+          array = global.store?.msg?.[m.key.remoteJid]?.array
+
+    if (!stanzaId || !Array.isArray(array)) return !1
+
+    const index = array.findIndex(v => v.id === stanzaId || v.key?.id === stanzaId)
+    if (index < 0) return !1
+
+    const getText = msg => {
+      if (!msg) return ''
+      msg = msg.message || msg
+      return (msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || msg.documentMessage?.caption || '').trim()
+    },
+    getTime = () => global.time.timeIndo('Asia/Jakarta', 'HH.mm'),
+    bot = array[index],
+    botText = getText(bot.msg),
+    user = array[index - 1],
+    userText = user ? getText(user.msg) : '',
+    currentText = getText(m.message || m.msg)
+
+    if (!botText || !currentText) return !1
+
+    const history = []
+
+    if (userText) history.push(`[${getTime()}] ${user.pushName || user.name || m.pushName || 'Pengguna'}: ${userText}`)
+
+    history.push(`[${getTime()}] ${botName}: ${botText}`)
+    history.push(`[${getTime()}] ${m.pushName || 'Pengguna'}: ${currentText}`)
+
+    return history.join('\n')
+  } catch (e) {
+    saveErr(e, 'getChat')
+    return !1
+  }
+}
+
 async function vn(xp, audio, m) {
   try {
     const chat = global.chat(m),
@@ -32,12 +70,13 @@ async function vn(xp, audio, m) {
   }
 }
 
-async function bell(txt, m, xp, pitch = 0, speed = 0.9) {
+async function bell(txt, m, xp, pitch = 0, speed = 1) {
   const chat = global.chat(m),
         name = m?.pushName || chat.sender || 'tidak diketahui',
         role = get.db(chat.sender)?.ai?.role || 'gak kenal',
+        history = await getChat(m),
         data = {
-          text: txt,
+          text: history ? `${txt}\n\nKONTEKS PERCAKAPAN SEBELUMNYA:\n${history}\n\nGunakan konteks tersebut sebagai ingatan percakapan. Langsung jawab pesan terbaru pengguna secara alami. Jangan mengulang atau merangkum histori.` : txt,
           id: chat.sender,
           fullainame: botFullName,
           nickainame: botName,
@@ -130,18 +169,18 @@ async function bell(txt, m, xp, pitch = 0, speed = 0.9) {
         }
 
   try {
-    const { status, data: resData } = await fetchData(`${termai.web}/api/chat/logic-bell?key=${termai.key}`, 'json',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      }
-    )
+    const response = await fetchData(`${termai.web}/api/chat/logic-bell?key=${termai.key}`, 'json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }),
+    { status, data: resData } = response || {}
 
     if (!status) return { error: !0, message: 'API gagal merespon' }
 
     if (resData?.cmd === 'voice') {
-      const audio = await fetchData(`${termai.web}/api/text2speech/elevenlabs?text=${encodeURIComponent(resData.msg)}&voice=${global.aivn || 'bella'}&pitch=${pitch}&speed=${speed}&key=${termai.key}`, 'buffer')
+      const audio = await fetchData(`${termai.web}/api/text2speech/elevenlabs?text=${encodeURIComponent(resData?.msg || '')}&voice=${global.aivn || 'bella'}&pitch=${pitch}&speed=${speed}&key=${termai.key}`, 'buffer')
+
       return audio ? (await vn(xp, audio, m), { cmd: 'voice' }) : { error: !0, message: 'Gagal membuat voice' }
     }
 
@@ -170,11 +209,11 @@ const signal = async (text, m, xp, ev) => {
   }
 
   const idBot = xp.user?.id?.split(':')[0] + '@s.whatsapp.net',
-        botName = global.botName?.toLowerCase(),
+        nameAi = global?.botName?.toLowerCase(),
         ctx = m.message?.extendedTextMessage?.contextInfo || m.message?.imageMessage?.contextInfo || {},
         textFix = replaceTag(text),
         txt = textFix?.toLowerCase(),
-        call = ctx?.mentionedJid?.includes(idBot) || chat.sender === idBot || ctx?.participant === idBot || (!!botName && txt.includes(botName)),
+        call = ctx?.mentionedJid?.includes(idBot) || chat.sender === idBot || ctx?.participant === idBot || (!!nameAi && txt.includes(nameAi)),
         prefix = [].concat(global.prefix).some(p => txt.startsWith(p))
 
   if (!call || prefix || chat.sender === idBot) return
@@ -193,7 +232,6 @@ const signal = async (text, m, xp, ev) => {
 
   const _ai = await bell(txt, m, xp)
   if (!_ai || !ev) return
-  log(_ai)
 
   const cmd = _ai.cmd?.toLowerCase(),
         cmds = [

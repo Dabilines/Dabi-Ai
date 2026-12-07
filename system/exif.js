@@ -60,6 +60,7 @@ export const imageToWebp = media => new Promise((resolve, reject) => {
 export const videoToWebp = media => new Promise((resolve, reject) => {
   const input = saveTemp(media, 'mp4'),
         output = tmpPath('webp')
+
   ffmpeg(input)
     .on('error', reject)
     .on('end', () => resolve(readAndDelete(output)))
@@ -68,10 +69,90 @@ export const videoToWebp = media => new Promise((resolve, reject) => {
       "-vf scale='min(320,iw)':'min(320,ih)':force_original_aspect_ratio=decrease,fps=15," +
       "pad=320:320:-1:-1:color=white@0.0,split[a][b];[a]palettegen=reserve_transparent=on:transparency_color=ffffff[p];[b][p]paletteuse",
       '-loop', '0', '-ss', '00:00:00', '-t', '00:00:05',
-      '-preset', 'default', '-an', '-vsync', '0'
+      '-preset', 'default', '-an'
     ])
     .toFormat('webp')
     .save(output)
+})
+
+export const webpToVideo = buffer => new Promise(async (resolve, reject) => {
+  const input = tmpPath('webp'),
+        output = tmpPath('mp4'),
+        frameDir = tmpPath('frames'),
+        img = new webp.Image()
+
+  try {
+    fs.mkdirSync(frameDir)
+    fs.writeFileSync(input, buffer)
+
+    await img.load(input)
+    await webp.Image.initLib()
+
+    if (!img.hasAnim) throw new Error('WebP bukan animasi.')
+
+    const frames = img.frames,
+          files = []
+
+    for (let i = 0; i < frames.length; i++) {
+      const frame = frames[i],
+            name = String(i).padStart(5, '0'),
+            rawPath = path.join(frameDir, `${name}.rgba`),
+            framePath = path.join(frameDir, `${name}.png`),
+            data = await img.getFrameData(i)
+
+      fs.writeFileSync(rawPath, data)
+
+      await new Promise((res, rej) => {
+        ffmpeg(rawPath)
+          .inputOptions([
+            '-f rawvideo',
+            '-pixel_format rgba',
+            `-video_size ${img.width}x${img.height}`,
+            '-framerate 1'
+          ])
+          .outputOptions(['-frames:v 1'])
+          .on('error', rej)
+          .on('end', res)
+          .save(framePath)
+      })
+
+      files.push({
+        path: framePath,
+        delay: Math.max(frame.delay || 100, 1)
+      })
+    }
+
+    const concatPath = path.join(frameDir, 'input.txt'),
+          concatData = files.map(frame =>
+            `file '${frame.path}'\nduration ${frame.delay / 1e3}`
+          ).join('\n') + `\nfile '${files.at(-1).path}'`
+
+    fs.writeFileSync(concatPath, concatData)
+
+    await new Promise((res, rej) => {
+      ffmpeg(concatPath)
+        .inputOptions(['-f concat', '-safe 0'])
+        .outputOptions([
+          '-vsync vfr',
+          '-an',
+          '-c:v libx264',
+          '-pix_fmt yuv420p',
+          '-movflags +faststart',
+          '-vf scale=trunc(iw/2)*2:trunc(ih/2)*2'
+        ])
+        .on('error', rej)
+        .on('end', res)
+        .save(output)
+    })
+
+    resolve(fs.readFileSync(output))
+  } catch (err) {
+    reject(err)
+  } finally {
+    fs.existsSync(input) && fs.unlinkSync(input)
+    fs.existsSync(output) && fs.unlinkSync(output)
+    fs.existsSync(frameDir) && fs.rmSync(frameDir, { recursive: !0, force: !0 })
+  }
 })
 
 async function writeExif(media, metadata, isVideo = !1, converted = !1) {

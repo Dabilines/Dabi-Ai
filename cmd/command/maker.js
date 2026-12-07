@@ -4,7 +4,7 @@ import fetch from 'node-fetch'
 import fs from 'fs'
 import path from 'path'
 import { spawn, exec } from 'child_process'
-import { writeExifImg, writeExifVid, mediaMessage } from '../../system/exif.js'
+import { writeExifImg, writeExifVid, mediaMessage, webpToVideo } from '../../system/exif.js'
 import { fileURLToPath } from 'url'
 
 const filename = fileURLToPath(import.meta.url),
@@ -446,8 +446,8 @@ export default function maker(ev) {
   })
 
   ev.on({
-    name: 'to img',
-    cmd: ['toimg'],
+    name: 'to img/vid',
+    cmd: ['toimg', 'tovid'],
     tags: 'Maker Menu',
     desc: 'konversi stiker ke gambar',
     owner: !1,
@@ -464,25 +464,36 @@ export default function maker(ev) {
         const quoted = m.message?.extendedTextMessage?.contextInfo?.quotedMessage,
               stiker = quoted?.stickerMessage || m.message?.stickerMessage,
               temp = path.join(dirname, '../../temp'),
-              time = global.time.timeIndo("Asia/Jakarta", "HH:mm")
+              time = global.time.timeIndo("Asia/Jakarta", "HH-mm-ss")
 
-        if (!stiker || stiker.isAnimated || !fs.existsSync(temp)) return xp.sendMessage(chat.id, { text: !stiker ? 'reply/kirim stiker yang ingin dikonversi' : stiker.isAnimated ? 'stiker animasi tidak bisa dikonversi' : 'folder temp belum ada' }, { quoted: m })
+        if (!stiker || !fs.existsSync(temp)) return xp.sendMessage(chat.id, { text: !stiker ? 'reply/kirim stiker yang ingin dikonversi' : 'folder temp belum ada' }, { quoted: m })
 
-        const timeDir = `${time}`,
+        const animated = !!stiker.isAnimated,
               webpPath = await mediaMessage({ message: quoted || m.message }, 'buffer'),
-              outputPath = path.join(temp, `${webpPath}_${time}.png`)
+              outputPath = path.join(temp, `${path.basename(webpPath)}_${time}.${animated ? 'mp4' : 'png'}`)
 
-        exec(`ffmpeg -i "${webpPath}" "${outputPath}"`, async err => {
-          await fs.promises.unlink(webpPath).catch(() => {})
-          if (err || !fs.existsSync(outputPath)) {
-            addErr(cmd)
-            return xp.sendMessage(chat.id, { text: `gagal mengonversi: ${err.message || 'tidak diketahui'}` }, { quoted: m })
+        try {
+          const buffer = animated ? await webpToVideo(fs.readFileSync(webpPath)) : await fs.promises.readFile(webpPath)
+
+          if (!animated) {
+            const { execFile } = await import('child_process')
+
+            await new Promise((resolve, reject) => {
+              execFile('ffmpeg', ['-y', '-i', webpPath, '-frames:v', '1', outputPath], err => err ? reject(err) : resolve())
+            })
+
+            const image = await fs.promises.readFile(outputPath)
+            await xp.sendMessage(chat.id, { image, caption: 'hasil konversi' }, { quoted: m })
+          } else {
+            await fs.promises.writeFile(outputPath, buffer)
+            await xp.sendMessage(chat.id, { video: buffer, mimetype: 'video/mp4', caption: 'hasil konversi animasi' }, { quoted: m })
           }
-
-          const buffer = await fs.promises.readFile(outputPath)
-          await xp.sendMessage(chat.id, { image: buffer, caption: 'hasil konversi' }, { quoted: m })
-        })
+        } finally {
+          await fs.promises.unlink(webpPath).catch(() => {})
+          await fs.promises.unlink(outputPath).catch(() => {})
+        }
       } catch (e) {
+        addErr(cmd)
         err(`error pada ${cmd}`, e)
         call(xp, e, m, cmd)
       }

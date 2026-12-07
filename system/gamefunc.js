@@ -539,9 +539,9 @@ async function autofarm() {
 
 async function sambungkata(xp, m) {
   try {
-    const chat = global.chat(m),
+    const chat = global.chat(m, xp),
           usr = get.db(chat.sender),
-          txt = chat.quoted.txt,
+          txt = chat?.quoted?.txt,
           ans = m.message?.extendedTextMessage?.text || m.message?.extendedTextMessage?.conversation,
           data = fs.existsSync(file_sambung_kata) ? JSON.parse(fs.readFileSync(file_sambung_kata)) : {},
           now = Date.now(),

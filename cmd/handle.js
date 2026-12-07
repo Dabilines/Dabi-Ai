@@ -4,7 +4,7 @@ import p from "path"
 import EventEmitter from "events"
 import { getMessageContent } from '../system/msg.js'
 import { role } from '../system/db/data.js'
-import { own, prem } from '../system/helper.js'
+import { own, prem, mod, botCtt } from '../system/helper.js'
 import { cekSpam, _tax } from '../system/function.js'
 import { ocrs } from './ocrs.js'
 import { pathToFileURL, fileURLToPath } from "url"
@@ -71,9 +71,9 @@ class CmdEmitter extends EventEmitter {
 
       const handler = async (xp, m, extra) => {
         try {
-          if (def.owner && !own(m)) return
+          if (def.owner && !def.mod && !own(m) || def.mod && !(own(m) || mod(m))) return
           def.call += 1
-          await def.run(xp, m, extra)
+          await botCtt(xp, m, () => def.run(xp, m, extra))
         } catch (e) {
           def.err = (def.err || 0) + 1
           err(c.redBright.bold(`Error ${def.name || c2}: `), e)
@@ -89,6 +89,63 @@ class CmdEmitter extends EventEmitter {
 }
 
 const ev = new CmdEmitter()
+
+const cmdDistance = (a, b) => {
+  const al = a.length,
+        bl = b.length
+
+  if (Math.abs(al - bl) > 2) return 3
+
+  let prev = Array.from({ length: bl + 1 }, (_, i) => i),
+      curr = []
+
+  for (let i = 1; i <= al; i++) {
+    curr = [i]
+
+    for (let j = 1; j <= bl; j++)
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+
+    prev = curr
+  }
+
+  return prev[bl]
+}
+
+async function correctCmd(xp, m, prefix, cmd) {
+  try {
+    const chat = global.chat(m, xp),
+          parts = (cmd || '').toLowerCase().trim().split(/\s+/).filter(Boolean),
+          inputs = [...new Set([parts[0], parts.length > 1 ? parts.slice(0, 2).join(' ') : null].filter(Boolean))],
+          commands = [...new Set(ev.cmd.flatMap(v => [].concat(v.cmd || [])).map(v => v.toLowerCase().trim()).filter(Boolean))]
+
+    if (!prefix || !inputs.length) return
+
+    let best = null,
+        distance = 3,
+        ambiguous = !1
+
+    for (const target of commands) {
+      const distances = inputs.map(v => ({
+        input: v,
+        target,
+        distance: cmdDistance(v, target)
+      })),
+      dist = Math.min(...distances.map(v => v.distance))
+
+      if (dist < distance) {
+        best = target
+        distance = dist
+        ambiguous = !1
+      } else if (dist === distance && target !== best) ambiguous = !0
+    }
+
+    if (!best || distance > 2 || ambiguous || inputs.includes(best)) return
+
+    await xp.sendMessage(chat.id, { text: `mungkin maksud anda ${prefix}${best}` }, { quoted: m })
+  } catch (e) {
+    saveErr(e, 'correctCmd')
+  }
+}
 
 const syncDiscmd = () => {
   if (!ev.cmd?.length) return
@@ -232,7 +289,8 @@ const handleCmd = async (m, xp, store) => {
           usr = get.db(chat.sender),
           evData = ev.cmd?.find(v => v.name?.toLowerCase() === _cmdLow || v.cmd?.some(c => c.toLowerCase() === _cmdLow))
 
-    if (!evData || (evData.prefix ?? !0 ? !pre : pre)) return
+    if (!evData) return pre ? correctCmd(xp, m, pre, cmdText) : null
+    if (evData.prefix ?? !0 ? !pre : pre) return
 
     if (chat.id?.endsWith('@g.us') && evData.discmd?.includes(chat.id)) return
 

@@ -16,7 +16,10 @@ import { addChat } from './db/data.js'
 
 global.client = global.client || {}
 
-const participantQueue = new Map()
+const participantQueue = new Map(),
+      jadiCreating = new Map()
+
+let loadingJadibot = null
 
 const makeSimpleStore = () => {
   const msg = {},
@@ -40,15 +43,7 @@ const makeSimpleStore = () => {
   return { bind, loadMessage }
 }
 
-async function evJadiBot(from) {
-  global.client[from] ? (async () => {
-    try {
-      global.client[from].ws.close()
-    } catch {}
-
-    delete global.client[from]
-  })() : null
-
+async function createJadiBot(from) {
   const sessionFolder = path.join('./connect', from.replace(/[^0-9]/g, '')),
         { state, saveCreds } = await useMultiFileAuthState(sessionFolder),
         store = makeSimpleStore(),
@@ -78,8 +73,12 @@ async function evJadiBot(from) {
       const code = await xp.requestPairingCode(cleanNumber)
 
       pairingCode = (code || '').match(/.{1,4}/g)?.join('-') || ''
-    } catch {
-      return
+    } catch (e) {
+      try {
+        xp.ws.close()
+      } catch {}
+
+      throw e
     }
   }
 
@@ -102,7 +101,7 @@ async function evJadiBot(from) {
 
       m.key.jadibot = botId
 
-      if (!global.loadChat && (!m.messageTimestamp || !loadCht(m.messageTimestamp))) continue
+      if (!global.loadChat && (!m?.messageTimestamp || !loadCht(m?.messageTimestamp))) continue
 
       const chat = global.chat(m, botName),
             time = global.time.timeIndo('Asia/Jakarta', 'HH:mm'),
@@ -114,7 +113,7 @@ async function evJadiBot(from) {
             gcData = chat.group && get.gc(chat.id)
 
       await rct_key(xp, m)
-      await autoBlock(xp, m)
+      // await autoBlock(xp, m)
 
       if (chat.group && Object.keys(meta).length) { await saveLidCache(meta) }
 
@@ -239,7 +238,16 @@ async function evJadiBot(from) {
   jadibotConnect(
     xp,
     async () => {
-      try { xp.ws.close() } catch {}
+      if (global.client[from] !== xp) return
+
+      delete global.client[from]
+
+      try {
+        xp.ws.close()
+      } catch (e) {
+        saveErr(e, 'jadibotConnectInJadibot.js')
+      }
+
       await evJadiBot(from)
     },
     sessionFolder,
@@ -248,6 +256,22 @@ async function evJadiBot(from) {
 
   global.client[from] = xp
   return { socket: xp, pairingCode }
+}
+
+async function evJadiBot(from) {
+  if (global.client[from]) return { socket: global.client[from], pairingCode: null }
+  if (jadiCreating.has(from)) return jadiCreating.get(from)
+
+  const task = createJadiBot(from)
+
+  jadiCreating.set(from, task)
+
+  try {
+    return await task
+  } finally {
+    if (jadiCreating.get(from) === task)
+      jadiCreating.delete(from)
+  }
 }
 
 async function jadiBot(xp, from, m, txt) {
@@ -279,24 +303,34 @@ async function jadiBot(xp, from, m, txt) {
 }
 
 async function loadJadibot() {
-  const baseDir = './connect',
-        folders = fs.existsSync(baseDir) ? fs.readdirSync(baseDir) : null;
+  if (loadingJadibot) return loadingJadibot
 
-  if (!folders) return;
+  loadingJadibot = (async () => {
+    const baseDir = './connect',
+          folders = fs.existsSync(baseDir) ? fs.readdirSync(baseDir) : null
 
-  for (const folder of folders) {
-    const fullPath = path.join(baseDir, folder),
-          from = folder;
+    if (!folders) return
 
-    if (folder === 'session' || folder === 'version' || !fs.lstatSync(fullPath).isDirectory()) continue
+    for (const folder of folders) {
+      const fullPath = path.join(baseDir, folder),
+            from = folder
 
-    try { 
-      await evJadiBot(from);
-    } catch (e) { 
-      log(c.redBright.bold('Gagal restore:', from));
-      delete global.client[from];
-      fs.rmSync(fullPath, { recursive: true, force: true });
+      if (folder === 'session' || folder === 'version' || global.client[from] || jadiCreating.has(from) || !fs.lstatSync(fullPath).isDirectory()) continue
+
+      try {
+        await evJadiBot(from)
+      } catch (e) {
+        log(c.redBright.bold('Gagal restore:', from))
+        delete global.client[from]
+        err(e)
+      }
     }
+  })()
+
+  try {
+    return await loadingJadibot
+  } finally {
+    loadingJadibot = null
   }
 }
 

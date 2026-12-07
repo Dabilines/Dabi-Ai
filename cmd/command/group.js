@@ -690,6 +690,7 @@ export default function group(ev) {
                 time = global.time.timeIndo("Asia/Jakarta", "DD.MM.YYYY")
 
           gcData.close ??= {}
+          gcData.bot ??= []
 
           if (!arg || !/^(?:[01]\d|2[0-3])\.[0-5]\d$/.test(arg)) return xp.sendMessage(chat.id, { text: !arg ? `contoh:\n${prefix}${cmd} ${cm} 22.00` : `format waktu harus HH.mm, contoh:\n${prefix}${cmd} ${cm} 22.00` }, { quoted: m })
 
@@ -697,6 +698,14 @@ export default function group(ev) {
             set: arg,
             cls: meta.announce
           }
+
+          if (!Array.isArray(gcData.bot)) gcData.bot = []
+          const idBot = xp?.user?.id?.split(':')[0]
+          log(gcData.bot)
+
+          log(idBot)
+          if (idBot && !gcData.bot.includes(idBot)) gcData.bot.push(idBot)
+
           save.gc()
 
           return xp.sendMessage(chat.id, { text: `timer waktu ${cmd} berhasil diset ke jam ${arg}` }, { quoted: m })
@@ -763,6 +772,7 @@ export default function group(ev) {
           member: cache?.participants?.length || 0,
           admin,
           resbot: 'del',
+          bot: [],
           filter: {
             mute: !1,
             antibot: !1,
@@ -954,6 +964,39 @@ export default function group(ev) {
 
           return xp.sendMessage(chat.id, { text: `berhasil menonaktifkan ${cmds.length} command dari tag ${txt}` }, { quoted: m })
         }
+      } catch (e) {
+        err(`error pada ${cmd}`, e)
+        call(xp, e, m, cmd)
+      }
+    }
+  })
+
+  ev.on({
+    name: 'get link gc',
+    cmd: ['getlinkgc', 'linkgc'],
+    tags: 'Group Menu',
+    desc: 'mengambil link grup',
+    owner: !1,
+    premium: !1,
+    prefix: !0,
+    money: 0,
+    exp: 0.1,
+
+    run: async (xp, m, {
+      chat,
+      cmd
+    }) => {
+      try {
+        const { usrAdm, botAdm } = await grupify(xp, m)
+
+        if (!usrAdm || !botAdm) return xp.sendMessage(chat.id, { text: !usrAdm ? 'kamu bukan admin' : 'aku bukan admin' }, { quoted: m })
+
+        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+
+        const linkgc = await xp.groupInviteCode(chat.id),
+              ppgc = await xp.profilePictureUrl(chat.id, 'image')
+
+        await xp.sendMsg(chat.id, { text: `https://chat.whatsapp.com/${linkgc}`, image: ppgc }, m)
       } catch (e) {
         err(`error pada ${cmd}`, e)
         call(xp, e, m, cmd)
@@ -1156,39 +1199,6 @@ export default function group(ev) {
   })
 
   ev.on({
-    name: 'get link gc',
-    cmd: ['getlinkgc', 'linkgc'],
-    tags: 'Group Menu',
-    desc: 'mengambil link grup',
-    owner: !1,
-    premium: !1,
-    prefix: !0,
-    money: 0,
-    exp: 0.1,
-
-    run: async (xp, m, {
-      chat,
-      cmd
-    }) => {
-      try {
-        const { usrAdm, botAdm } = await grupify(xp, m)
-
-        if (!usrAdm || !botAdm) return xp.sendMessage(chat.id, { text: !usrAdm ? 'kamu bukan admin' : 'aku bukan admin' }, { quoted: m })
-
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
-
-        const linkgc = await xp.groupInviteCode(chat.id),
-              ppgc = await xp.profilePictureUrl(chat.id, 'image')
-
-        await xp.sendMsg(chat.id, { text: `https://chat.whatsapp.com/${linkgc}`, image: ppgc }, m)
-      } catch (e) {
-        err(`error pada ${cmd}`, e)
-        call(xp, e, m, cmd)
-      }
-    }
-  })
-
-  ev.on({
     name: 'mute',
     cmd: ['mute'],
     tags: 'Group Menu',
@@ -1262,6 +1272,7 @@ export default function group(ev) {
                 time = global.time.timeIndo("Asia/Jakarta", "DD.MM.YYYY")
 
           gcData.open ??= {}
+          gcData.bot ??= []
 
           if (!arg || !/^(?:[01]\d|2[0-3])\.[0-5]\d$/.test(arg)) return xp.sendMessage(chat.id, { text: !arg ? `contoh:\n${prefix}${cmd} ${cm} 06.00` : `format waktu harus HH.mm, contoh:\n${prefix}${cmd} ${cm} 06.00` }, { quoted: m })
 
@@ -1269,6 +1280,11 @@ export default function group(ev) {
             set: arg,
             opn: meta.announce
           }
+
+          if (!Array.isArray(gcData.bot)) gcData.bot = []
+          const idBot = xp?.user?.id?.split(':')[0]
+          if (idBot && !gcData.bot.includes(idBot)) gcData.bot.push(idBot)
+
           save.gc()
 
           return xp.sendMessage(chat.id, { text: `timer waktu ${cmd} berhasil diset ke jam ${arg}` }, { quoted: m })

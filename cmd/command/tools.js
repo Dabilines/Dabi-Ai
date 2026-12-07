@@ -17,7 +17,7 @@ import { hd } from '../../system/scrape/hd.js'
 export default function tools(ev) {
   ev.on({
     name: 'test',
-    cmd: ['tes'],
+    cmd: ['bot', 'tes'],
     tags: 'Tools Menu',
     desc: 'tes',
     owner: !1,
@@ -28,15 +28,20 @@ export default function tools(ev) {
 
     run: async (xp, m, {
       chat,
-      cmd
+      cmd,
+      prefix
     }) => {
       try {
-            await xp.sendMessage(chat.id, {
-              video: fs.readFileSync("./temp/MontgHkr.mp4"),
-              caption: `𝐁𝐚𝐧𝐭𝐮 𝐒𝐡𝐚𝐫𝐞:
-𝐅𝐨𝐥𝐥𝐨𝐰/𝐈𝐤𝐮𝐭𝐢 𝐃𝐚𝐛𝐢 𝐒𝐨𝐟𝐭 | 𝐈𝐧𝐟𝐨𝐫𝐦𝐚𝐭𝐢𝐨𝐧
-https://whatsapp.com/channel/0029Van8WHGEAKW8OUDniG1m`
-            })
+        let txt = `ketik ${prefix}jadibot untuk menjadi ${botName} Ai\n\n`
+            txt += `atau jika anda kesulitan bisa bergabung ke grup ini\n\n`
+            txt += `𝐃𝐚𝐛𝐢𝐥𝐢𝐧𝐞𝐬: https://chat.whatsapp.com/Gk2bnFYBVdOE9emRI1YCIl\n\n`
+            txt += `*Keunggulan*\n* Nama bot dan priview menu bisa di atur mengikuti pp wa\n* Menjadi moderator Dabi-Ai\n* Tidak perlu mengurus semua fitur\n* Banyak fitur yang mendukung jaga grup`
+
+        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+
+        const ppgc = await xp.profilePictureUrl('120363394776060700@g.us', 'image')
+
+        await xp.sendMsg(chat.id, { text: txt, image: ppgc }, m)
       } catch (e) {
         err(`error pada ${cmd}`, e)
         call(xp, e, m, cmd)
