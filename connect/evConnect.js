@@ -80,34 +80,45 @@ function evConnect(xp, restart) {
   xp.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
     if (connection === 'close') {
       const r = lastDisconnect?.error?.output?.statusCode
-      log(c.redBright.bold('Koneksi tertutup, status:', r))
+
       switch (r) {
         case DisconnectReason.badSession:
-          return handleSessi('Session rusak', restart)
+          retryCount = 0
+          if (retryTimeout) {
+            clearTimeout(retryTimeout)
+            retryTimeout = null
+          }
+          return restart()
+
         case DisconnectReason.loggedOut:
           return handleSessi('Logout dari perangkat lain', restart)
+
         case DisconnectReason.connectionClosed:
         case DisconnectReason.connectionLost:
         case DisconnectReason.timedOut:
         case 428:
           return tryReconnect(restart)
+
         case DisconnectReason.restartRequired:
-          log(c.yellowBright.bold('Restart diperlukan'))
           return restart()
+
         default:
-          log(c.yellowBright.bold('Disconnect tidak dikenal, coba reconnect...'))
           return tryReconnect(restart)
       }
     }
+
     if (connection === 'connecting')
       log(c.yellowBright.bold('Menyambungkan...'))
+
     if (connection === 'open') {
       log(c.greenBright.bold('Terhubung'))
       retryCount = 0
+
       await checkUpdate()
       await channelFollow(xp, idCh)
       await timerTebakDadu(xp)
       connectWs(xp)
+
       try {
         await loadJadibot()
       } catch (e) {
