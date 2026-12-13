@@ -172,6 +172,32 @@ function jadibotConnect(xp, restart, sessiFol, from) {
 
       log(c.redBright.bold(`${sessi} koneksi tertutup, status:`, r))
 
+      if (r === 401 || r === 403) {
+        closed = !0
+        reconnecting = !0
+
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer)
+          reconnectTimer = null
+        }
+
+        try {
+          if (global.client?.[from] === xp)
+            delete global.client[from]
+
+          xp.ws?.close()
+
+          if (sessiFol && fs.existsSync(sessiFol))
+            fs.rmSync(sessiFol, { recursive: !0, force: !0 })
+
+          log(c.redBright.bold(`${sessi} terkena ban, session dan koneksi dihapus`))
+        } catch (e) {
+          err(c.redBright.bold(`Gagal menghapus session ${sessi}:`), e)
+        }
+
+        return
+      }
+
       return reconnect()
     }
 

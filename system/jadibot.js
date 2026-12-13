@@ -110,7 +110,8 @@ async function createJadiBot(from) {
             { text, media } = getMessageContent(m),
             name = chat.pushName || chat.sender || chat.id,
             isMode = await mode(xp, chat),
-            gcData = chat.group && get.gc(chat.id)
+            gcData = chat.group && get.gc(chat.id),
+            ownerNum = [].concat(global.ownerNumber).map(n => n?.replace(/[^0-9]/g, ''))
 
       await rct_key(xp, m)
       // await autoBlock(xp, m)

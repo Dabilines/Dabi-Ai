@@ -393,6 +393,14 @@ export default function download(ev) {
         }
 
         if (!res) {
+          const data = await sub('play', query, m)
+
+          await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+
+          return await xp.sendMessage(chat.id, { audio: data, mimetype: 'audio/mpeg', ptt: !1 }, { quoted: m })
+        }
+
+        if (!res) {
           addErr(cmd)
           return xp.sendMessage(chat.id, { text: 'musik tidak ditemukan' }, { quoted: m })
         }
