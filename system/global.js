@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import sys from './sys.js'
 import { number, makeInMemoryStore, trimSender, toJid, botFullName, botName } from './helper.js'
-import { call, func, groupCache, addErr, saveErr, downloadMedia, sub } from './function.js'
+import { call, func, groupCache, addErr, saveErr, downloadMedia, sub, loadMessage } from './function.js'
 import { bell } from '../cmd/interactive.js'
 import { db, gm, gc, save, get } from './db/data.js'
 
@@ -58,6 +58,7 @@ const config = './system/set/config.json',
         addErr,
         saveErr,
         downloadMedia,
+        loadMessage,
         db,
         gm,
         gc,

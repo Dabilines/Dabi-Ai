@@ -991,7 +991,7 @@ export default function group(ev) {
 
         if (!usrAdm || !botAdm) return xp.sendMessage(chat.id, { text: !usrAdm ? 'kamu bukan admin' : 'aku bukan admin' }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const linkgc = await xp.groupInviteCode(chat.id),
               ppgc = await xp.profilePictureUrl(chat.id, 'image')

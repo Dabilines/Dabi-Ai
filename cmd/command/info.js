@@ -77,7 +77,7 @@ export default function info(ev) {
               }), 
               res = await url.json()
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         if (!res || !res.status || !res.data) {
           addErr(cmd)

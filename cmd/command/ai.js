@@ -144,9 +144,9 @@ export default function ai(ev) {
             throw new Error('media tidak terunduh')
           }
 
-          await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+          await loadMessage(xp, m)
         } catch (e) {
-          throw e
+          addErr(cmd)
         }
 
         try {
@@ -217,7 +217,7 @@ export default function ai(ev) {
 
         if (!mediaMessage || !prompt) return xp.sendMessage(chat.id, { text: `mana gambar nya?\ncontoh: ${prefix}${cmd} perhalus gerakannya` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const media = await downloadMedia(xp, cmd, m, mediaMessage)
 

@@ -704,7 +704,7 @@ export default function game(ev) {
               }).then(r => r.json()),
               __tebakml = path.join(dirname, '../../temp/history_tebak_ml.json')
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         let history = {}
 

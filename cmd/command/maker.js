@@ -13,7 +13,7 @@ const filename = fileURLToPath(import.meta.url),
 export default function maker(ev) {
   ev.on({
     name: 'brat',
-    cmd: ['brat'],
+    cmd: ['brat', 'bratvid'],
     tags: 'Maker Menu',
     desc: 'membuat stiker brat',
     owner: !1,
@@ -28,18 +28,14 @@ export default function maker(ev) {
       cmd
     }) => {
       try {
-        const txt = args.join(' ') || chat.quoted.txt,
-              name = chat.pushName.replace(/\s+/g, '').toLowerCase(),
-              time = global.time.timeIndo("Asia/Jakarta", "HH_mm"),
-              url = `https://aqul-brat.hf.space/api/brat?text=${encodeURIComponent(txt)}`
+        const txt = args.join(' ') || chat.quoted?.txt,
+              name = chat.pushName?.replace(/\s+/g, '').toLowerCase(),
+              isVid = cmd === 'bratvid',
+              url = `https://${isVid ? 'api.nexray.eu.cc/maker/bratvid' : 'aqul-brat.hf.space/api/brat'}?text=${encodeURIComponent(txt)}`
 
         if (!txt) return xp.sendMessage(chat.id, { text: 'masukan teks atau reply text yang akan dijadikan brat' }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
-
-        const temp = path.join(dirname, '../../temp'),
-              input = path.join(temp, `input_${name}_${time}.png`),
-              output = path.join(temp, `output_${name}_${time}.webp`)
+        await loadMessage(xp, m)
 
         let data
         try {
@@ -54,42 +50,28 @@ export default function maker(ev) {
           return xp.sendMessage(chat.id, { text: 'gagal mengambil data' }, { quoted: m })
         }
 
+        let final
         try {
-          fs.writeFileSync(input, data)
+          final = await (isVid ? writeExifVid : writeExifImg)(data, {
+            packname: botName,
+            author: name
+          })
         } catch (e) {
           addErr(cmd)
-          return xp.sendMessage(chat.id, { text: `gagal menyimpan file brat\n${e}` }, { quoted: m })
+          log('error pada metadata', e)
+          return xp.sendMessage(chat.id, { text: 'gagal memproses stiker brat' }, { quoted: m })
         }
 
-        const ff = spawn('ffmpeg', [
-          '-i', input,
-          '-vf', 'scale=512:512:force_original_aspect_ratio=decrease',
-          '-c:v', 'libwebp',
-          '-lossless', '1',
-          output
-        ])
+        if (!final || !fs.existsSync(final)) {
+          addErr(cmd)
+          return xp.sendMessage(chat.id, { text: 'gagal memproses stiker brat' }, { quoted: m })
+        }
 
-        ff.on('close', async code => {
-          if (code !== 0) {
-            addErr(cmd)
-            return xp.sendMessage(chat.id, { text: 'gagal memproses gambar brat (ffmpeg error)' }, { quoted: m })
-          }
-
-          let final
-          try {
-            final = await writeExifImg(fs.readFileSync(output), {
-              packname: `${botName}`,
-              author: `${name}`
-            })
-          } catch (e) {
-            addErr(cmd)
-            log('error pada metadata', e)
-          }
-
+        try {
           await xp.sendMessage(chat.id, { sticker: fs.readFileSync(final) }, { quoted: m })
-
-          ;[input, output, final].forEach(p => fs.existsSync(p) && fs.unlinkSync(p))
-        })
+        } finally {
+          fs.existsSync(final) && fs.unlinkSync(final)
+        }
       } catch (e) {
         err(`error pada ${cmd}`, e)
         call(xp, e, m, cmd)
@@ -116,7 +98,7 @@ export default function maker(ev) {
       try {
         if (!args.length) return xp.sendMessage(chat.id, { text: 'example: .fakengl halo' }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const txt = args.join(' ').trim(),
               emoji = 'whatsapp',
@@ -158,7 +140,7 @@ export default function maker(ev) {
               nama = txt?.[0]?.trim(),
               waktu = txt?.[1]?.trim()
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const url = await fetch(`https://api.azbry.com/api/maker/wastatus?nama=${encodeURIComponent(nama)}&waktu=${encodeURIComponent(waktu)}&teks=tes`),
               buff = Buffer.from(await url.arrayBuffer())
@@ -198,7 +180,7 @@ export default function maker(ev) {
               text = q?.[0]?.trim(),
               crr = q?.[1]?.trim()
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         let res = await axios.get(`${termai.web}/api/maker/iqc?text=${encodeURIComponent(text)}&timestamp=${time}&emojiType=ios&statusBarTime=${time}&signal=4&battery=56&carrier=${encodeURIComponent(crr)}&key=${termai.key}`, {
               responseType: 'arraybuffer'
@@ -251,7 +233,7 @@ export default function maker(ev) {
 
         if (!valid && !reply) return xp.sendMessage(chat.id, { text: `masukan warna valid\ncontoh: .qc white halo dunia\ndaftar warna:\n${colors.join('\n- ')}` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         let avatar
         try { avatar = await xp.profilePictureUrl(user, 'image') }
@@ -297,24 +279,18 @@ export default function maker(ev) {
 
         if (!img || !txt?.includes('|')) return xp.sendMessage(chat.id, { text: !img ? `reply gambar/stiker\ncontoh: ${prefix + cmd} atas | bawah` : `format salah\ncontoh: ${prefix + cmd} atas | bawah` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const upUguu = async (buf, name, mime) => {
-                const f = new fd()
-                f.append('files[]', buf, { filename: name, contentType: mime })
+          const f = new fd()
+          f.append('file', buf, { filename: name, contentType: mime })
+          f.append('ttl', '3600')
 
-                const { data } = await axios.post(
-                  'https://uguu.se/upload.php',
-                  f,
-                  { headers: f.getHeaders() }
-                )
+          const { data } = await axios.post('https://api.nexray.eu.cc/upload', f, { headers: f.getHeaders() })
+          if (!data?.status || !data?.result?.success || !data?.result?.url) return addErr(cmd), (() => { throw Error('Upload gagal ke Nexray') })()
 
-                if (!data?.files?.[0]?.url) {
-                  addErr(cmd)
-                  throw Error('Upload gagal ke uguu.se')
-                }
-                return data.files[0].url
-              },
+          return data.result.url
+        },
               genMemeBuf = async (url, atas, bawah) =>
                 Buffer.from(
                   (await axios.get(

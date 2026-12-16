@@ -27,7 +27,7 @@ export default function download(ev) {
 
         if (!link || !/facebook\.com|fb\.watch/i.test(link)) return xp.sendMessage(chat.id, { text: !link ? `reply/masukan link fb\ncontoh: ${prefix}${cmd} https://www.facebook.com/share/v/1Dm66ZGfSY/` : 'link tidak valid' }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const res = await sub('fb', link, m)
 
@@ -68,7 +68,7 @@ export default function download(ev) {
 
         if (!link || !/instagram\.com/i.test(link)) return xp.sendMessage(chat.id, { text: !link ? `reply/masukan link ig\ncontoh: ${prefix}${cmd} https://www.instagram.com/reel/DN98f8iE53D/?igsh=MTc4bjE0YmdmcXRkNw==` : `link tidak valid` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const res = await sub('ig', link, m)
 
@@ -110,7 +110,7 @@ export default function download(ev) {
         if (!link || !/github\.com/i.test(link)) return xp.sendMessage(chat.id, { text: !link ? `contoh: ${prefix}${cmd} https://github.com/Dabilines/Dabi-Ai` : `link tidak valid`
           }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         if (!link || !0)
           if (!link || !1) return xp.sendMessage(chat.id, { text: 'Invalid GitHub link.' }, { quoted: m })
@@ -188,6 +188,7 @@ export default function download(ev) {
 
         const chunks = []
         let size = 0
+        await loadMessage(xp, m)
 
         for await (const chunk of response.body) {
           const data = Buffer.from(chunk)
@@ -235,7 +236,7 @@ export default function download(ev) {
 
         if (!link || !/pin\.it/i.test(link)) return xp.sendMessage(chat.id, { text: `reply/kirim link pin nya contoh:\n${prefix}${cmd} https://pin.it/1YNzogEJv` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         let res = null,
             type = null
@@ -304,7 +305,7 @@ export default function download(ev) {
         let res = null,
             desc = null
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         if (!res) {
           try {
@@ -366,6 +367,8 @@ export default function download(ev) {
             data = null,
             image = null
 
+        await loadMessage(xp, m)
+
         if (!res) {
           try {
             const api1 = await fetch(`https://api.nexray.eu.cc/downloader/ytmp3?url=${encodeURIComponent(query)}`).then(r => r.json())
@@ -394,8 +397,6 @@ export default function download(ev) {
 
         if (!res) {
           const data = await sub('play', query, m)
-
-          await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
 
           return await xp.sendMessage(chat.id, { audio: data, mimetype: 'audio/mpeg', ptt: !1 }, { quoted: m })
         }
@@ -455,7 +456,7 @@ export default function download(ev) {
 
         if (!link || !/(vt|vm)\.tiktok\.com/i.test(link)) return xp.sendMessage(chat.id, { text: !link ? `reply/kirim link tiktok nya\ncontoh: ${prefix}${cmd} https://vt.tiktok.com/7494086723190721798/` : 'Link tidak valid' }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const { data } = await axios.post(
           'https://tikwm.com/api/',
@@ -566,7 +567,7 @@ export default function download(ev) {
 
         if (!u) return xp.sendMessage(chat.id, { text: `Masukan link YouTube\nContoh:\n${prefix}${cmd} mp4 <url>\n${prefix}${cmd} mp3 <url>\n${prefix}${cmd} <url> ( opsional mp4 )` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         if (isMp3) {
           try {

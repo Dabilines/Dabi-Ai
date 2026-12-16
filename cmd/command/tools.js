@@ -37,7 +37,7 @@ export default function tools(ev) {
             txt += `𝐃𝐚𝐛𝐢𝐥𝐢𝐧𝐞𝐬: https://chat.whatsapp.com/Gk2bnFYBVdOE9emRI1YCIl\n\n`
             txt += `*Keunggulan*\n* Nama bot dan priview menu bisa di atur mengikuti pp wa\n* Menjadi moderator Dabi-Ai\n* Tidak perlu mengurus semua fitur\n* Banyak fitur yang mendukung jaga grup`
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const ppgc = await xp.profilePictureUrl('120363394776060700@g.us', 'image')
 
@@ -201,7 +201,7 @@ export default function tools(ev) {
           return xp.sendMessage(chat.id, { text: 'Gagal mengunduh media, ulangi.' }, { quoted: m })
         }
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const result = await hd(media)
 
@@ -651,7 +651,7 @@ export default function tools(ev) {
           return xp.sendMessage(chat.id, { text: 'gagal mengunduh mendia ulangi, jika masih sama media rusak' }, { quoted: m })
         }
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const input = saveTemp(media, 'mp4'),
               output = tmpPath('mp3')

@@ -715,6 +715,51 @@ export default function owner(ev) {
   })
 
   ev.on({
+    name: 'del moderator',
+    cmd: ['delmod', 'delmoderator'],
+    tags: 'Owner Menu',
+    desc: 'menghapus moderator',
+    owner: !0,
+    premium: !1,
+    prefix: !0,
+    money: 1,
+    exp: 0.1,
+
+    run: async (xp, m, {
+      args,
+      chat,
+      cmd,
+      prefix
+    }) => {
+      try {
+        const botNum = args?.join(' ').replace(/\D/g, '') || null,
+              botJid = botNum ? toJid(botNum, xp) : null,
+              bot = botJid ? trimSender(botJid) : null
+
+        if (!bot) return xp.sendMessage(chat.id, { text: `Masukkan nomor bot jadibot\nContoh:\n${prefix}${cmd} nomor jadibot` }, { quoted: m })
+
+        if (!Object.hasOwn(global.client || {}, bot)) return xp.sendMessage(chat.id, { text: 'Nomor belum terdaftar jadi bot' }, { quoted: m })
+
+        const cfg = JSON.parse(fs.readFileSync(config, 'utf-8')),
+              moderator = cfg.ownerSetting.moderator ||= {}
+
+        if (!moderator[bot]) return xp.sendMessage(chat.id, { text: 'Bot belum memiliki moderator' }, { quoted: m })
+
+        const mod = moderator[bot]
+
+        delete moderator[bot]
+
+        fs.writeFileSync(config, JSON.stringify(cfg, null, 2), 'utf-8')
+
+        await xp.sendMessage(chat.id, { text: `Moderator berhasil dihapus\nBot: @${bot}\nModerator sebelumnya: @${mod}`, mentions: [`${bot}@s.whatsapp.net`, `${mod}@s.whatsapp.net`] }, { quoted: m })
+      } catch (e) {
+        err(`error pada ${cmd}`, e)
+        call(xp, e, m, cmd)
+      }
+    }
+  })
+
+  ev.on({
     name: 'del owner',
     cmd: ['delowner'],
     tags: 'Owner Menu',
@@ -977,7 +1022,7 @@ export default function owner(ev) {
       try {
         if (!get.db(chat.sender)) return xp.sendMessage(chat.id, { text: 'kamu belum terdaftar, ulangi' }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
         let txt = `Cara memasang bot/menjadi bot\n\n`
             txt += `1. Pertama salin code pairing/otp nya\n`
             txt += `2. Klik notifikasi yang muncul pada whatsapp anda lalu masukan code tadi\n\n`
@@ -995,6 +1040,37 @@ export default function owner(ev) {
       } catch (e) {
         err(`error pada ${cmd}`, e)
         call(xp, e, m, cmd)
+      }
+    }
+  })
+
+  ev.on({
+    name: 'list ban',
+    cmd: ['listban', 'banlist'],
+    tags: 'Owner Menu',
+    desc: 'melihat daftar pengguna yang dibanned',
+    owner: !0,
+    premium: !1,
+    prefix: !0,
+    money: 1,
+    exp: 0.1,
+
+    run: async (xp, m, {
+      chat
+    }) => {
+      try {
+        const banned = Object.keys(db().key).filter(name => db().key[name]?.ban === !0)
+
+        if (!banned.length) return xp.sendMessage(chat.id, { text: 'Tidak ada pengguna yang dibanned' }, { quoted: m })
+
+        const text = banned.slice(0, 10).map((name, i) => `${i + 1}. ${name}`).join('\n')
+
+        await xp.sendMessage(chat.id, {
+          text: `*DAFTAR PENGGUNA BANNED*\n\nJumlah pengguna yang dibanned: ${banned.length}\n\n${text}`
+        }, { quoted: m })
+      } catch (e) {
+        err('error pada listban', e)
+        call(xp, e, m, 'listban')
       }
     }
   })

@@ -83,7 +83,7 @@ export default function fun(ev) {
         const text = `jelaskan arti nama ${nama}. Ingat, nama orang`,
               url = await fetch(`${sylva.web}/api/ai/gpt5?q=${encodeURIComponent(text)}&apikey=${sylva.key}`).then(r => r.json())
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key }})
+        await loadMessage(xp, m)
 
         if (!url.status) {
           addErr(cmd)
@@ -816,7 +816,7 @@ export default function fun(ev) {
 
         if (args.length < 2) return xp.sendMessage(chat.id, { text: `contoh penggunaan:\n${prefix}${cmd} <voice> <text>\ndaftar voice:\n${vnTxt}` }, { quoted: m })
 
-        await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+        await loadMessage(xp, m)
 
         const [vnRaw, ...txtPart] = args,
               vnLow = vnRaw.toLowerCase(),

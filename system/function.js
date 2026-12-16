@@ -19,7 +19,8 @@ const memoryCache = {},
 
 let timerGcInterval = null,
     timerGcRunning = !1,
-    antispam = new Map()
+    antispam = new Map(),
+    cacheBot = new Map()
 
 async function getMetadata(id, xp, retry = 2) {
   if (groupCache.has(id)) return groupCache.get(id)
@@ -315,7 +316,7 @@ async function filter(xp, m, text) {
         gcData = get.gc(chat.id),
         meta = await grupify(xp, m)
 
-  if (!meta) return saveErr(meta, 'filter bagian meta')
+  if (!meta) return
 
   const { usrAdm, botAdm, adm } = meta
 
@@ -492,7 +493,7 @@ async function filter(xp, m, text) {
         if (!gcData?.filter?.autodown || m.key?.fromMe) return !1
 
         const link = text?.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[.,!?;)\]]+$/, '')
-        if (!link) return !1
+        if (!link || text.trim() !== link) return !1
 
         const platform = link.match(/(?:facebook\.com|fb\.watch|instagram\.com|tiktok\.com|vt\.tiktok\.com|youtube\.com|youtu\.be|github\.com|mediafire\.com|pin\.it)/i)?.[0]?.match(/facebook|fb\.watch/i) ? 'fb'
           : link.match(/instagram\.com/i) ? 'ig'
@@ -705,21 +706,49 @@ async function filter(xp, m, text) {
 
       if (!gcData?.filter?.antibot || !botAdm || usrAdm || m?.key?.fromMe || sender === bot) return !1
 
+      const key = `${chat.id}:${sender}`,
+            pending = cacheBot.get(key),
+            stanzaId = m?.message?.extendedTextMessage?.contextInfo?.stanzaId
+
+      if (pending) {
+        if (stanzaId !== pending.stanzaId) return !1
+
+        clearTimeout(pending.timeout)
+        cacheBot.delete(key)
+
+        await xp.sendMessage(chat.id, { text: `@${sender} lepaskan perangkat tertaut jika anda tidak ingin di sangka bot/ai lagi`, mentions: [`${sender}@s.whatsapp.net`] }, { quoted: m })
+
+        return !1
+      }
+
       let devices
 
       try {
         devices = await xp?.getUSyncDevices([chat.sender], !1, !0)
-      } catch {
+      } catch (e) {
         return !1
       }
 
       if (!devices?.some(({ user, device }) => String(user) === sender && Number(device) > 0)) return !1
 
       try {
-        await xp.sendMessage(chat.id, { text: `@${sender} terdeteksi menggunakan perangkat tertaut dan akan dikeluarkan dari grup.`, mentions: [`${sender}@s.whatsapp.net`] }, m?.key && m?.message ? { quoted: m } : {})
+        const msg = await xp.sendMessage(chat.id, { text: `@${sender} anda menyimpan/menggunakan perangkat tertaut balas pesan ini jika anda bukan bot`, mentions: [`${sender}@s.whatsapp.net`] }, m?.key && m?.message ? { quoted: m } : {})
 
-        await xp.groupParticipantsUpdate(chat.id, [chat.sender], 'remove')
-      } catch {}
+        cacheBot.set(key, {
+          stanzaId: msg?.key?.id,
+          timeout: setTimeout(async () => {
+            cacheBot.delete(key)
+
+            try {
+              await xp.groupParticipantsUpdate(chat.id, [chat.sender], 'remove')
+            } catch (e) {
+              saveErr(e, 'antibot')
+            }
+          }, 18e4)
+        })
+      } catch (e) {
+        saveErr(e, 'antibot')
+      }
     },
 
     antistiker: async () => {
@@ -1184,6 +1213,18 @@ async function afk(xp, m) {
   return !1
 }
 
+async function loadMessage(xp, m) {
+  try {
+    if (!m.key || !xp) return
+
+    const chat = global.chat(m, xp)
+
+    await xp.sendMessage(chat.id, { react: { text: '⏳', key: m.key } })
+  } catch (e) {
+    saveErr(e, 'loadMessage')
+  }
+}
+
 async function _tax(xp, m) {
   const chat = global.chat(m),
         usrDb = get.db(chat.sender),
@@ -1385,7 +1426,6 @@ async function downSt(m) {
     return outputPath
   } catch (err) {
     if (/empty media key|Cannot derive from empty media key/i.test(err?.message || '')) return !1
-    saveErr(err, 'downSt')
     return !1
   }
 }
@@ -1394,6 +1434,7 @@ export {
   addErr,
   saveErr,
   downloadMedia,
+  loadMessage,
   autoBlock,
   getMetadata,
   saveLidCache,
